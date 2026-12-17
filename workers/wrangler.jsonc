@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "aurora-workers",
+  "main": "src/index.ts",
+  "compatibility_date": "2024-12-01",
+  "observability": { "enabled": true },
+  "vars": {
+    "JWT_ISSUER": "aurora",
+    "ENVIRONMENT": "production",
+    "CORS_ORIGINS": "",
+    "TURNSTILE_SITE_KEY": ""
+  },
+  // Account-specific values stay out of git. Copy this file to
+  // wrangler.local.jsonc (gitignored) and fill in your D1/KV IDs, routes
+  // (e.g. api.example.com and example.com as custom domains), and
+  // CORS_ORIGINS. Deploy with: npx wrangler deploy -c wrangler.local.jsonc
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "aurora-d1",
+      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "KV",
+      "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+[package]
+name = "ams-mls"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "ams-mls"
+path = "src/main.rs"
+
+[dependencies]
+aura-common = { path = "../common" }
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+axum.workspace = true
+sqlx.workspace = true
+tracing.workspace = true
+jsonwebtoken.workspace = true
+uuid.workspace = true
+chrono.workspace = true

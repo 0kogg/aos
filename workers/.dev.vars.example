@@ -1,0 +1,9 @@
+# Local-only secrets for wrangler dev (copy to .dev.vars).
+JWT_SECRET=replace-with-a-local-dev-secret-at-least-32-chars
+JWT_ISSUER=aurora
+# Comma-separated browser origins allowed via CORS (`*` allows any). Native
+# clients send no Origin header and are unaffected.
+CORS_ORIGINS=
+# Cloudflare Turnstile (captcha) — leave blank locally to skip verification.
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=

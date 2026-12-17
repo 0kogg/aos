@@ -1,0 +1,263 @@
+name: aurora-core
+
+# Runs on the NUC (i3-7100U, 16 GB RAM). Only ams-* HTTP ports are bound to
+# 127.0.0.1; public traffic arrives through the Cloudflare Tunnel container.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_DB: aurora
+      POSTGRES_USER: aurora
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?set PG_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../core/migrations:/docker-entrypoint-initdb.d:ro
+    command:
+      - postgres
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - effective_cache_size=2GB
+      - -c
+      - maintenance_work_mem=128MB
+      - -c
+      - max_connections=100
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aurora -d aurora"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command: redis-server --appendonly yes --maxmemory 384mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  minio:
+    # MinIO removed its official Docker Hub images; pgsty/minio is the
+    # maintained community build, pinned to a release tag.
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:?set MINIO_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?set MINIO_SECRET_KEY}
+    volumes:
+      # 1 TB HDD mounted at /mnt/bulk by the host (see deploy/README.md).
+      - /mnt/bulk/minio:/data
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  ams-ws:
+    build:
+      context: ../core
+      dockerfile: docker/Dockerfile
+      args:
+        BIN: ams-ws
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      DATABASE_URL: postgres://aurora:${PG_PASSWORD}@postgres:5432/aurora
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      JWT_ISSUER: ${JWT_ISSUER:-aurora}
+      BIND_ADDR: 0.0.0.0:8082
+    ports:
+      - "127.0.0.1:8082:8082"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+
+  ams-media:
+    build:
+      context: ../core
+      dockerfile: docker/Dockerfile
+      args:
+        BIN: ams-media
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      DATABASE_URL: postgres://aurora:${PG_PASSWORD}@postgres:5432/aurora
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      JWT_ISSUER: ${JWT_ISSUER:-aurora}
+      BIND_ADDR: 0.0.0.0:8083
+      MINIO_ENDPOINT: minio:9000
+      MINIO_SCHEME: http
+      MINIO_REGION: ${MINIO_REGION:-us-east-1}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?set MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?set MINIO_SECRET_KEY}
+      MINIO_BUCKET: aurora-media
+    ports:
+      - "127.0.0.1:8083:8083"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+
+  ams-push:
+    build:
+      context: ../core
+      dockerfile: docker/Dockerfile
+      args:
+        BIN: ams-push
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      DATABASE_URL: postgres://aurora:${PG_PASSWORD}@postgres:5432/aurora
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      JWT_ISSUER: ${JWT_ISSUER:-aurora}
+      PUSH_CONSUMER_NAME: ams-push-1
+      FCM_PROJECT_ID: ${FCM_PROJECT_ID:-}
+      FCM_SERVICE_ACCOUNT_JSON: ${FCM_SERVICE_ACCOUNT_JSON:-}
+      FCM_SERVICE_ACCOUNT_FILE: ${FCM_SERVICE_ACCOUNT_FILE:-}
+      APNS_TEAM_ID: ${APNS_TEAM_ID:-}
+      APNS_KEY_ID: ${APNS_KEY_ID:-}
+      APNS_TOPIC: ${APNS_TOPIC:-}
+      APNS_KEY_PEM: ${APNS_KEY_PEM:-}
+      APNS_KEY_FILE: ${APNS_KEY_FILE:-}
+      APNS_ENV: ${APNS_ENV:-production}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  ams-mls:
+    build:
+      context: ../core
+      dockerfile: docker/Dockerfile
+      args:
+        BIN: ams-mls
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      DATABASE_URL: postgres://aurora:${PG_PASSWORD}@postgres:5432/aurora
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      JWT_ISSUER: ${JWT_ISSUER:-aurora}
+      BIND_ADDR: 0.0.0.0:8084
+    ports:
+      - "127.0.0.1:8084:8084"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  asy-sync:
+    build:
+      context: ../core
+      dockerfile: docker/Dockerfile
+      args:
+        BIN: asy-sync
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      DATABASE_URL: postgres://aurora:${PG_PASSWORD}@postgres:5432/aurora
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      JWT_ISSUER: ${JWT_ISSUER:-aurora}
+      BIND_ADDR: 0.0.0.0:8085
+      MINIO_ENDPOINT: minio:9000
+      MINIO_SCHEME: http
+      MINIO_REGION: ${MINIO_REGION:-us-east-1}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?set MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?set MINIO_SECRET_KEY}
+      MINIO_BUCKET: aurora-sync
+      ASY_QUOTA_BYTES: ${ASY_QUOTA_BYTES:-5368709120}
+      ASY_MAX_ITEM_BYTES: ${ASY_MAX_ITEM_BYTES:-262144}
+      ASY_MAX_BLOB_BYTES: ${ASY_MAX_BLOB_BYTES:-52428800}
+      ASY_MAX_ITEMS: ${ASY_MAX_ITEMS:-100000}
+      ASY_MAX_BLOBS: ${ASY_MAX_BLOBS:-100000}
+      ASY_MAX_BATCH_BYTES: ${ASY_MAX_BATCH_BYTES:-8388608}
+      ASY_MAX_CHANGE_BYTES: ${ASY_MAX_CHANGE_BYTES:-4194304}
+    ports:
+      - "127.0.0.1:8085:8085"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+  # Public ingress. The tunnel token comes from
+  # `cloudflared tunnel token <name>`; public hostnames are configured in the
+  # Cloudflare Zero Trust dashboard (see deploy/README.md).
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["ingress"]
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN:-}
+    depends_on:
+      - ams-ws
+      - ams-media
+      - ams-mls
+      - asy-sync
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+
+volumes:
+  pgdata:
+  redisdata:

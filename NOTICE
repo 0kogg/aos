@@ -1,0 +1,11 @@
+Aurora Online Services (AOS) — backend
+Copyright 2026 Aurora contributors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Third-party dependencies are licensed under their respective licenses
+(see core/Cargo.lock and workers/package-lock.json).
+
+The Open Graph card embedded in workers/src/assets/og.ts is rendered with
+Archivo and Montserrat (SIL Open Font License 1.1) via
+workers/scripts/make_og.py.

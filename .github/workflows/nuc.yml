@@ -1,0 +1,64 @@
+name: NUC verify + deploy
+
+# Manual only: the NUC runner owns the live stack, so deploys should be
+# deliberate. Register the runner with labels `self-hosted`, `linux`, `nuc`.
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Rebuild and restart the Docker stack after checks"
+        type: boolean
+        default: true
+
+concurrency:
+  group: nuc-deploy
+  cancel-in-progress: false
+
+jobs:
+  verify-deploy:
+    runs-on: [self-hosted, linux, nuc]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust checks
+        working-directory: core
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo test --workspace --locked
+
+      - name: Workers checks
+        working-directory: workers
+        run: |
+          npm ci
+          npm run typecheck
+
+      - name: Rebuild and restart core
+        if: ${{ inputs.deploy }}
+        working-directory: deploy
+        run: docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+
+      - name: Apply Postgres migrations
+        if: ${{ inputs.deploy }}
+        working-directory: deploy
+        run: |
+          for f in ../core/migrations/*.sql; do
+            docker compose -f docker-compose.prod.yml --env-file .env exec -T postgres \
+              psql -v ON_ERROR_STOP=1 -U aurora -d aurora < "$f"
+          done
+
+      - name: Health check
+        if: ${{ inputs.deploy }}
+        working-directory: deploy
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8082/healthz \
+              && curl -fsS http://127.0.0.1:8083/healthz \
+              && curl -fsS http://127.0.0.1:8084/healthz \
+              && curl -fsS http://127.0.0.1:8085/healthz; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose -f docker-compose.prod.yml ps
+          exit 1
