@@ -97,6 +97,8 @@ tunnel, migrations, and verification.
 The undocumented details (protocol, env vars, API routes) are in
 [`core/README.md`](core/README.md) and [`workers/README.md`](workers/README.md).
 
+See [ROADMAP.md](ROADMAP.md) for the official build order.
+
 ## How the pieces fit
 
 - **Workers** own users, sessions, devices, config, telemetry, updates, the app

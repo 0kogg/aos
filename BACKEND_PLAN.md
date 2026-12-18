@@ -238,6 +238,9 @@ Per-user quota (`ASY_QUOTA_BYTES`, default 5 GiB) covers items + blobs.
 
 ---
 
+The official build order is in [ROADMAP.md](ROADMAP.md). Current status lives
+in the table below.
+
 ## 6. Status
 
 | Area | Status |
