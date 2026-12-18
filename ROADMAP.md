@@ -17,7 +17,7 @@ Updated 2026-12-18. This is the official build order for Aurora Online Services.
 |---|---------|------------|--------|
 | 1 | Frontend shell: Vite, React, TypeScript, Tailwind, shadcn | none | live |
 | 2 | Onboarding: homepage, login, register, status check, invite redemption | 1 | live |
-| 3 | Account settings: profile, security, devices, app notifications, connected apps | 1 | planned |
+| 3 | Account settings: profile, security, devices, app notifications, connected apps | 1 | live |
 | 4 | Web chat: JSON WebSocket mode, conversations, messages, receipts, presence | 1, 2 | planned |
 | 5 | Admin renovation: React SPA and JSON `/v1/admin` API, HTML fallback | 1 | planned |
 | 6 | OAuth provider plus login with Discord, GitHub, Google | 1 | planned |
@@ -29,7 +29,7 @@ Updated 2026-12-18. This is the official build order for Aurora Online Services.
 
 ## Next up
 
-Items 1 and 2 are live. The React app is served from the Worker at the root domain, with login, register, status check, and invite redemption working. Next up is item 3: account settings.
+Items 1 to 3 are live. The React app is served from the Worker at the root domain, with login, register, status check, invite redemption, profile editing, password change, session and device controls, and a panic button working. Next up is item 4: web chat.
 
 ## Principles
 

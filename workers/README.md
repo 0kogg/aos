@@ -98,6 +98,12 @@ curl http://127.0.0.1:8787/v1/aip/config
 | POST | `/auth/logout` | Bearer | revoke current session |
 | GET/PATCH | `/auth/me` | Bearer | read / update `display_name` |
 | GET/POST | `/devices` | Bearer | list / register a device |
+| DELETE | `/devices/:id` | Bearer | remove a device and revoke its sessions |
+| GET | `/sessions` | Bearer | list active sign-ins |
+| DELETE | `/sessions` | Bearer | revoke all sign-ins |
+| DELETE | `/sessions/:id` | Bearer | revoke one sign-in |
+| POST | `/auth/password` | Bearer | change password, revokes all sessions |
+| POST | `/security/panic` | Bearer | revoke all sessions and admin sign-ins |
 | GET | `/config` | - | public config key/value map |
 | PUT | `/config/:key` | admin | upsert config value |
 | POST | `/telemetry` | optional | store event (respects `telemetry_enabled` config) |

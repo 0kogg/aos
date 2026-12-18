@@ -44,6 +44,18 @@ export const authRequired = createMiddleware<AppEnv>(async (c, next) => {
   if (await bannedCached(c, c.get("userId"))) {
     return c.json({ error: "account suspended" }, 403);
   }
+  const session = await c.env.DB.prepare(
+    "SELECT revoked_at, expires_at FROM aip_sessions WHERE id = ? AND user_id = ?",
+  )
+    .bind(c.get("sessionId"), c.get("userId"))
+    .first<{ revoked_at: number | null; expires_at: number }>();
+  if (
+    !session ||
+    session.revoked_at !== null ||
+    session.expires_at <= Math.floor(Date.now() / 1000)
+  ) {
+    return c.json({ error: "session revoked" }, 401);
+  }
   await next();
 });
 

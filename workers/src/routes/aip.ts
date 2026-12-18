@@ -469,29 +469,55 @@ aip.get("/auth/me", authRequired, async (c) => {
 });
 
 aip.patch("/auth/me", authRequired, async (c) => {
-  let body: { display_name?: string | null };
+  let body: { display_name?: string | null; handle?: string };
   try {
-    body = await c.req.json<{ display_name?: string | null }>();
+    body = await c.req.json<{ display_name?: string | null; handle?: string }>();
   } catch {
     return c.json({ error: "invalid JSON body" }, 400);
   }
-  if (body.display_name === undefined) {
+  if (body.display_name === undefined && body.handle === undefined) {
     return c.json({ error: "nothing to update" }, 400);
   }
-  let displayName: string | null = null;
-  if (body.display_name !== null) {
-    const cleaned = cleanText(body.display_name, 64);
-    if (cleaned === null) {
-      return c.json({ error: "display_name must be 1..64 characters" }, 400);
+
+  const sets: string[] = [];
+  const binds: unknown[] = [];
+  if (body.display_name !== undefined) {
+    let displayName: string | null = null;
+    if (body.display_name !== null) {
+      const cleaned = cleanText(body.display_name, 64);
+      if (cleaned === null) {
+        return c.json({ error: "display_name must be 1..64 characters" }, 400);
+      }
+      displayName = cleaned;
     }
-    displayName = cleaned;
+    sets.push("display_name = ?");
+    binds.push(displayName);
   }
-  await c.env.DB.prepare(
-    "UPDATE aip_users SET display_name = ?, updated_at = ? WHERE id = ?",
-  )
-    .bind(displayName, nowSec(), c.get("userId"))
-    .run();
-  return c.json({ ok: true, display_name: displayName });
+  if (body.handle !== undefined) {
+    const handle = normalizeHandle(body.handle);
+    if (!handle) return c.json({ error: "handle must match ^[a-z0-9_]{3,32}$" }, 400);
+    const taken = await c.env.DB.prepare(
+      "SELECT id FROM aip_users WHERE handle = ? AND id <> ?",
+    )
+      .bind(handle, c.get("userId"))
+      .first<{ id: string }>();
+    if (taken) return c.json({ error: "handle already taken" }, 409);
+    sets.push("handle = ?");
+    binds.push(handle);
+  }
+
+  sets.push("updated_at = ?");
+  binds.push(nowSec(), c.get("userId"));
+  try {
+    await c.env.DB.prepare(
+      `UPDATE aip_users SET ${sets.join(", ")} WHERE id = ?`,
+    )
+      .bind(...binds)
+      .run();
+  } catch {
+    return c.json({ error: "update failed" }, 400);
+  }
+  return c.json({ ok: true });
 });
 
 aip.get("/devices", authRequired, async (c) => {
@@ -524,6 +550,126 @@ aip.post("/devices", authRequired, async (c) => {
     name ?? undefined,
   );
   return c.json({ ok: true, device_id: id }, 201);
+});
+
+aip.post("/auth/password", authRequired, async (c) => {
+  let body: { current_password?: string; new_password?: string };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: "invalid JSON body" }, 400);
+  }
+  if (
+    typeof body.current_password !== "string" ||
+    typeof body.new_password !== "string"
+  ) {
+    return c.json({ error: "both passwords are required" }, 400);
+  }
+  if (body.new_password.length < 8 || body.new_password.length > 128) {
+    return c.json({ error: "new password must be 8..128 characters" }, 400);
+  }
+  const row = await c.env.DB.prepare(
+    "SELECT password_hash FROM aip_users WHERE id = ?",
+  )
+    .bind(c.get("userId"))
+    .first<{ password_hash: string }>();
+  if (!row || !(await verifyPassword(body.current_password, row.password_hash))) {
+    return c.json({ error: "current password is incorrect" }, 403);
+  }
+  const hash = await hashPassword(body.new_password);
+  const now = nowSec();
+  await c.env.DB.prepare(
+    "UPDATE aip_users SET password_hash = ?, updated_at = ? WHERE id = ?",
+  )
+    .bind(hash, now, c.get("userId"))
+    .run();
+  await c.env.DB.prepare(
+    "UPDATE aip_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL",
+  )
+    .bind(now, c.get("userId"))
+    .run();
+  return c.json({ ok: true, signed_out: true });
+});
+
+aip.get("/sessions", authRequired, async (c) => {
+  const { results } = await c.env.DB.prepare(
+    `SELECT id, device_id, created_at, expires_at, revoked_at
+     FROM aip_sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT 100`,
+  )
+    .bind(c.get("userId"))
+    .all<{
+      id: string;
+      device_id: string | null;
+      created_at: number;
+      expires_at: number;
+      revoked_at: number | null;
+    }>();
+  return c.json({
+    sessions: results.map((row) => ({
+      ...row,
+      current: row.id === c.get("sessionId"),
+      active: row.revoked_at === null && row.expires_at > nowSec(),
+    })),
+  });
+});
+
+aip.delete("/sessions/:id", authRequired, async (c) => {
+  const id = c.req.param("id");
+  const result = await c.env.DB.prepare(
+    `UPDATE aip_sessions SET revoked_at = ?
+     WHERE id = ? AND user_id = ? AND revoked_at IS NULL`,
+  )
+    .bind(nowSec(), id, c.get("userId"))
+    .run();
+  return c.json({ ok: true, revoked: result.meta.changes > 0 });
+});
+
+aip.delete("/sessions", authRequired, async (c) => {
+  const result = await c.env.DB.prepare(
+    `UPDATE aip_sessions SET revoked_at = ?
+     WHERE user_id = ? AND revoked_at IS NULL`,
+  )
+    .bind(nowSec(), c.get("userId"))
+    .run();
+  return c.json({ ok: true, revoked: result.meta.changes });
+});
+
+aip.delete("/devices/:id", authRequired, async (c) => {
+  const id = c.req.param("id");
+  const now = nowSec();
+  const device = await c.env.DB.prepare(
+    "SELECT id FROM aip_devices WHERE id = ? AND user_id = ?",
+  )
+    .bind(id, c.get("userId"))
+    .first<{ id: string }>();
+  if (!device) return c.json({ error: "device not found" }, 404);
+  await c.env.DB.prepare(
+    `UPDATE aip_sessions SET revoked_at = ?
+     WHERE user_id = ? AND device_id = ? AND revoked_at IS NULL`,
+  )
+    .bind(now, c.get("userId"), id)
+    .run();
+  await c.env.DB.prepare(
+    "DELETE FROM aip_devices WHERE id = ? AND user_id = ?",
+  )
+    .bind(id, c.get("userId"))
+    .run();
+  return c.json({ ok: true });
+});
+
+aip.post("/security/panic", authRequired, async (c) => {
+  const now = nowSec();
+  const sessions = await c.env.DB.prepare(
+    "UPDATE aip_sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL",
+  )
+    .bind(now, c.get("userId"))
+    .run();
+  await c.env.DB.prepare(
+    "DELETE FROM aip_admin_sessions WHERE user_id = ?",
+  )
+    .bind(c.get("userId"))
+    .run();
+  return c.json({ ok: true, sessions_revoked: sessions.meta.changes });
 });
 
 aip.get("/config", async (c) => {
