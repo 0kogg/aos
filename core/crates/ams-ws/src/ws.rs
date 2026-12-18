@@ -17,6 +17,7 @@ use crate::state::{enqueue_push, publish_to_conv, AppState};
 #[derive(Debug, Deserialize)]
 pub struct WsQuery {
     pub token: Option<String>,
+    pub format: Option<String>,
 }
 
 pub async fn ws_handler(
@@ -29,6 +30,12 @@ pub async fn ws_handler(
         .max_message_size(8 * 1024 * 1024)
         .max_frame_size(4 * 1024 * 1024);
     ws.on_upgrade(move |socket| async move {
+        if q.format.as_deref() == Some("json") {
+            if let Err(e) = crate::json_ws::serve(socket, state, q.token).await {
+                tracing::debug!(error = %e, "json ws session ended");
+            }
+            return;
+        }
         if let Err(e) = session(socket, state, q.token).await {
             tracing::debug!(error = %e, "ws session ended");
         }

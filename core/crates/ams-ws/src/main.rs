@@ -1,4 +1,5 @@
 mod extract;
+mod json_ws;
 mod models;
 mod rest;
 mod state;
