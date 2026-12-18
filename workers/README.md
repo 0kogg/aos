@@ -195,8 +195,10 @@ databases need `npm run migrate:remote` (local: `npm run migrate:local`).
 
 ## Public site & waitlist - `/`, `/waitlist`
 
-`GET /` serves a plain signup/waitlist page (`example.com` custom domain), `POST
-/waitlist` accepts the form:
+`GET /` serves the React app when assets are configured, with a server-rendered
+waitlist page as fallback. `POST /waitlist` stores a signup.
+`POST /v1/waitlist/status` checks a signup by email (rate limited, captcha
+when configured) and returns `pending`, `approved`, `rejected`, or `unknown`.
 
 - Fields: `email` (required), `minecraft_name` (optional, ≤ 32), `note`
   (optional, ≤ 500), hidden honeypot `website`, and `cf-turnstile-response`.

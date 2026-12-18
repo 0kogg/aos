@@ -4,7 +4,7 @@ import { aip } from "./routes/aip";
 import { aus } from "./routes/aus";
 import { aas } from "./routes/aas";
 import { ass } from "./routes/ass";
-import { site } from "./routes/waitlist";
+import { site, waitlistApi } from "./routes/waitlist";
 import { admin } from "./admin";
 
 const app = new Hono<AppEnv>();
@@ -60,6 +60,27 @@ app.use("/v1/*", async (c, next) => {
   await next();
 });
 
+// The React app owns the public pages. Everything else stays on the Worker.
+const SPA_PATHS = new Set([
+  "/",
+  "/login",
+  "/register",
+  "/check-status",
+  "/account",
+  "/chat",
+]);
+app.use("*", async (c, next) => {
+  if (!c.env.ASSETS || (c.req.method !== "GET" && c.req.method !== "HEAD")) {
+    await next();
+    return;
+  }
+  const path = new URL(c.req.url).pathname;
+  if (path.startsWith("/assets/") || SPA_PATHS.has(path)) {
+    return c.env.ASSETS.fetch(c.req.url);
+  }
+  await next();
+});
+
 app.get("/healthz", (c) =>
   c.json({ ok: true, service: "aurora-workers", environment: c.env.ENVIRONMENT ?? "unknown" }),
 );
@@ -67,6 +88,7 @@ app.get("/healthz", (c) =>
 app.route("/v1/aip", aip);
 app.route("/v1/aus", aus);
 app.route("/v1/aas", aas);
+app.route("/v1/waitlist", waitlistApi);
 app.route("/v1/ass", ass);
 app.route("/admin", admin);
 app.route("/", site);

@@ -14,6 +14,8 @@
   // wrangler.local.jsonc (gitignored) and fill in your D1/KV IDs, routes
   // (e.g. api.example.com and example.com as custom domains), and
   // CORS_ORIGINS. Deploy with: npx wrangler deploy -c wrangler.local.jsonc
+  // Add an `assets` block here (directory "../frontend/dist", binding ASSETS,
+  // run_worker_first true) after building the frontend to serve the React app.
   "d1_databases": [
     {
       "binding": "DB",

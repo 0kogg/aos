@@ -15,8 +15,8 @@ Updated 2026-12-18. This is the official build order for Aurora Online Services.
 
 | # | Feature | Depends on | Status |
 |---|---------|------------|--------|
-| 1 | Frontend shell: Vite, React, TypeScript, Tailwind, shadcn | none | next |
-| 2 | Onboarding: homepage, login, register, status check, invite redemption | 1 | next |
+| 1 | Frontend shell: Vite, React, TypeScript, Tailwind, shadcn | none | live |
+| 2 | Onboarding: homepage, login, register, status check, invite redemption | 1 | live |
 | 3 | Account settings: profile, security, devices, app notifications, connected apps | 1 | planned |
 | 4 | Web chat: JSON WebSocket mode, conversations, messages, receipts, presence | 1, 2 | planned |
 | 5 | Admin renovation: React SPA and JSON `/v1/admin` API, HTML fallback | 1 | planned |
@@ -29,13 +29,7 @@ Updated 2026-12-18. This is the official build order for Aurora Online Services.
 
 ## Next up
 
-Items 1 and 2 together. They unblock everything else and turn the waitlist into a real signup flow:
-
-1. Vite + React + TS + Tailwind + shadcn app, served by the Worker or Pages.
-2. Homepage with stretched AURORA hero, short features section, and waitlist form.
-3. `/login`, `/register`, `/check-status`.
-4. Approved user redeems an invite code, account is created, user lands in web chat.
-5. Keep the Worker as the source of truth for auth and data.
+Items 1 and 2 are live. The React app is served from the Worker at the root domain, with login, register, status check, and invite redemption working. Next up is item 3: account settings.
 
 ## Principles
 

@@ -245,6 +245,7 @@ in the table below.
 
 | Area | Status |
 |------|--------|
+| Frontend shell + onboarding | live - React app served at root, login, register, status check, invite redemption pass browser and e2e checks |
 | Worker REST (AIP/AUS/AAS/ASS) | source verified - typecheck + local D1 + admin/e2e flow pass |
 | Security hardening (Workers + core) | source verified - CORS allowlist, security headers, KV rate limits, immediate ban cache, admin same-origin checks, 60-bit invites, Turnstile captcha, internal-error sanitization, media pixel limits, push SSRF guard, WS membership rechecks, sync byte/count caps; clippy/tests + 74-check local e2e + captcha enforcement pass |
 | Public waitlist (`example.com`) | source verified - landing page, Turnstile widget/verification, honeypot, KV rate limit, duplicate handling, admin approve→invite-code flow pass local e2e |

@@ -3,11 +3,12 @@
 This is the backend for Aurora Online Services (AOS). The Aurora client and OS
 live in the hatOS repo; this repo is only the servers.
 
-There are two parts:
+There are three parts:
 
 | Part | Language | Runs on | What it does |
 |------|----------|---------|--------------|
-| Edge | TypeScript (Hono) | Cloudflare Workers + D1 | Accounts (AIP), updates (AUS), app store (AAS), social (ASS), admin panel, waitlist page |
+| Edge | TypeScript (Hono) | Cloudflare Workers + D1 | Accounts (AIP), updates (AUS), app store (AAS), social (ASS), admin panel, waitlist status |
+| Frontend | React + Vite + Tailwind | Worker assets | Homepage, login, register, status check, account shell |
 | Core | Rust | NUC (Docker) | Messaging (AMS), WebP media pipeline, push worker, MLS key directory, encrypted sync (ASY) |
 
 The edge handles normal request/response APIs. The core handles the stateful
@@ -31,7 +32,8 @@ workers/               Cloudflare Worker
   src/admin/           server-rendered admin panel (/admin)
   src/assets/          embedded Open Graph card
   scripts/             make_og.py
-  migrations/          D1 schema (0001, 0002 admin, 0003 waitlist)
+  migrations/          D1 schema (0001, 0002 admin, 0003 waitlist, 0004 tier)
+frontend/              React + Vite + Tailwind app (served as Worker assets)
 deploy/                docker-compose, env template, tunnel helper, NUC guide
 BACKEND_PLAN.md        architecture and current status
 .github/workflows/     CI and deploy workflows
@@ -65,6 +67,18 @@ npm run dev
 
 First-time Cloudflare setup (D1, KV, secrets, first admin account) is in
 [`workers/README.md`](workers/README.md).
+
+### Frontend (React)
+
+```bash
+cd frontend
+npm ci
+npm run build       # outputs frontend/dist
+npm run dev         # Vite dev server with API proxy
+```
+
+The Worker serves `frontend/dist` when the `ASSETS` binding is configured in
+`wrangler.local.jsonc`. See [ROADMAP.md](ROADMAP.md) for build order.
 
 ### NUC stack
 

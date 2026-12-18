@@ -281,6 +281,36 @@ site.get("/", (c) => {
 
 site.get("/waitlist", (c) => c.redirect("/", 302));
 
+export const waitlistApi = new Hono<AppEnv>();
+
+waitlistApi.post("/status", async (c) => {
+  const limited = await rateLimit(c, "waitlist-status", 10, 3600);
+  if (limited) return limited;
+
+  let body: { email?: string; "cf-turnstile-response"?: string };
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: "invalid JSON body" }, 400);
+  }
+  const email = normalizeEmail(body.email);
+  if (!email) return c.json({ error: "invalid email" }, 400);
+
+  const captchaOk = await verifyTurnstile(
+    c.env.TURNSTILE_SECRET_KEY,
+    body["cf-turnstile-response"],
+    c.req.header("cf-connecting-ip") ?? clientIp(c),
+  );
+  if (!captchaOk) return c.json({ error: "captcha failed" }, 403);
+
+  const row = await c.env.DB.prepare(
+    "SELECT status FROM aos_waitlist WHERE email = ?",
+  )
+    .bind(email)
+    .first<{ status: string }>();
+  return c.json({ status: row?.status ?? "unknown" });
+});
+
 site.post("/waitlist", async (c) => {
   const limited = await rateLimit(c, "waitlist", 5, 3600);
   if (limited) {

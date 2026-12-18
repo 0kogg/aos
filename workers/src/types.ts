@@ -9,6 +9,8 @@ export interface Env {
   /** Cloudflare Turnstile (captcha) keys; blank disables verification (dev). */
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
+  /** Static React app, configured in the local deploy config. */
+  ASSETS?: Fetcher;
 }
 
 export type AppEnv = {
