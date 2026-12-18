@@ -247,6 +247,7 @@ in the table below.
 |------|--------|
 | Frontend shell + onboarding | live - React app served at root, login, register, status check, invite redemption pass browser and e2e checks |
 | Account settings | live - profile, password change, sessions, devices, panic button, immediate session revocation; e2e pass |
+| OAuth provider + external login | live - PKCE flow, consent, userinfo, revoke and grants pass e2e; external login needs provider credentials in env |
 | Web chat | live - JSON WebSocket mode in ams-ws, React chat UI, live round trip verified through tunnel |
 | Admin renovation | live - React admin SPA + JSON `/v1/admin` API, e2e checks pass, HTML fallback kept |
 | Worker REST (AIP/AUS/AAS/ASS) | source verified - typecheck + local D1 + admin/e2e flow pass |

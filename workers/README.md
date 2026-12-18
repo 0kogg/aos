@@ -86,6 +86,17 @@ curl http://127.0.0.1:8787/v1/aip/config
 - **Rust core** only verifies JWTs and does not consult D1 `banned_at`; a ban
   takes effect on the core at the next token refresh (≤ 15 min).
 
+## OAuth
+
+Aurora is an OAuth provider. Apps register clients at `POST /v1/oauth/clients`
+with name, redirect URIs and scopes, then use `GET /v1/oauth/authorize` (PKCE
+S256), `POST /v1/oauth/token`, `GET /v1/oauth/userinfo` and `POST /v1/oauth/revoke`.
+Account settings shows grants at `GET /v1/aip/oauth/grants` and revokes them.
+
+Login with Discord, GitHub or Google uses `GET /v1/aip/oauth/:provider/start`.
+It needs `DISCORD_CLIENT_ID/SECRET`, `GITHUB_CLIENT_ID/SECRET` or
+`GOOGLE_CLIENT_ID/SECRET` in env. Without them the route returns 501.
+
 ## Admin API (`/v1/admin`)
 
 Bearer auth with `admin` or `moderator` role. Endpoints: `GET /dashboard`,

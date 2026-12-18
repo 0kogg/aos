@@ -101,6 +101,7 @@ tunnel, migrations, and verification.
 | AUS | `https://api.example.com/v1/aus` | update releases, update reports |
 | AAS | `https://api.example.com/v1/aas` | apps, versions, ratings |
 | ASS | `https://api.example.com/v1/ass` | profiles, follows, posts, feed, likes |
+| OAuth | `/v1/oauth/*` | client register, consent, PKCE token exchange, userinfo, revoke |
 | Admin API | `/v1/admin` | JSON: dashboard, waitlist, users, invites, settings, apps, posts, audit |
 | Admin | `https://api.example.com/admin` | server-rendered panel fallback |
 | Site | `https://example.com` | waitlist page and Open Graph card |

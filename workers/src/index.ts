@@ -6,6 +6,7 @@ import { aas } from "./routes/aas";
 import { ass } from "./routes/ass";
 import { site, waitlistApi } from "./routes/waitlist";
 import { adminApi } from "./routes/admin-api";
+import { oauth } from "./routes/oauth";
 import { admin } from "./admin";
 
 const app = new Hono<AppEnv>();
@@ -69,6 +70,7 @@ const SPA_PATHS = new Set([
   "/check-status",
   "/account",
   "/chat",
+  "/oauth/finish",
 ]);
 app.use("*", async (c, next) => {
   if (!c.env.ASSETS || (c.req.method !== "GET" && c.req.method !== "HEAD")) {
@@ -91,6 +93,7 @@ app.route("/v1/aus", aus);
 app.route("/v1/aas", aas);
 app.route("/v1/waitlist", waitlistApi);
 app.route("/v1/admin", adminApi);
+app.route("/v1", oauth);
 app.route("/v1/ass", ass);
 app.route("/admin", admin);
 app.route("/", site);

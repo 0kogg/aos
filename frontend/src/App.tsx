@@ -6,6 +6,7 @@ import CheckStatus from "./pages/CheckStatus";
 import Account from "./pages/Account";
 import Chat from "./pages/Chat";
 import Admin from "./pages/Admin";
+import OAuthFinish from "./pages/OAuthFinish";
 
 export default function App() {
   return (
@@ -18,6 +19,7 @@ export default function App() {
         <Route path="/account" element={<Account />} />
         <Route path="/chat" element={<Chat />} />
         <Route path="/admin" element={<Admin />} />
+        <Route path="/oauth/finish" element={<OAuthFinish />} />
         <Route path="*" element={<Home />} />
       </Routes>
     </BrowserRouter>

@@ -11,6 +11,12 @@ export interface Env {
   TURNSTILE_SECRET_KEY?: string;
   /** Static React app, configured in the local deploy config. */
   ASSETS?: Fetcher;
+  DISCORD_CLIENT_ID?: string;
+  DISCORD_CLIENT_SECRET?: string;
+  GITHUB_CLIENT_ID?: string;
+  GITHUB_CLIENT_SECRET?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
 }
 
 export type AppEnv = {

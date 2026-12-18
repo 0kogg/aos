@@ -7,6 +7,7 @@ import { Label } from "../components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 
+type AnyRow = Record<string, unknown>;
 type User = {
   id: string;
   email: string;
@@ -42,6 +43,8 @@ export default function Account() {
   const [user, setUser] = useState<User | null>(null);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [devices, setDevices] = useState<Device[]>([]);
+  const [grants, setGrants] = useState<AnyRow[]>([]);
+  const [clients, setClients] = useState<AnyRow[]>([]);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -133,6 +136,40 @@ export default function Account() {
     refresh();
   }
 
+  function loadOAuthData() {
+    api<{ grants: AnyRow[] }>("/v1/aip/oauth/grants", { auth: true })
+      .then((res) => setGrants(res.grants ?? []))
+      .catch(() => undefined);
+    api<{ clients: AnyRow[] }>("/v1/oauth/clients", { auth: true })
+      .then((res) => setClients(res.clients ?? []))
+      .catch(() => undefined);
+  }
+
+  async function revokeGrant(clientId: string) {
+    await api(`/v1/aip/oauth/grants/${encodeURIComponent(clientId)}`, { method: "DELETE", auth: true });
+    loadOAuthData();
+  }
+
+  async function registerClient(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    try {
+      const res = await api<{ client_id: string; client_secret: string }>("/v1/oauth/clients", {
+        method: "POST",
+        auth: true,
+        body: {
+          name: String(data.get("name") ?? ""),
+          redirect_uris: String(data.get("redirect_uri") ?? "").split(",").map((value) => value.trim()).filter(Boolean),
+          scopes: String(data.get("scopes") ?? "profile").split(" ").filter(Boolean),
+        },
+      });
+      setMessage(`Client ${res.client_id} created. Secret: ${res.client_secret}`);
+      loadOAuthData();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not register client.");
+    }
+  }
+
   if (error && !user) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-paper px-4 text-ink">
@@ -156,7 +193,7 @@ export default function Account() {
             <TabsTrigger value="profile">Profile</TabsTrigger>
             <TabsTrigger value="security">Security</TabsTrigger>
             <TabsTrigger value="devices">Devices</TabsTrigger>
-            <TabsTrigger value="apps">Apps</TabsTrigger>
+            <TabsTrigger value="apps" onClick={loadOAuthData}>Apps</TabsTrigger>
           </TabsList>
 
           <TabsContent value="profile">
@@ -232,9 +269,39 @@ export default function Account() {
           </TabsContent>
 
           <TabsContent value="apps">
-            <Card>
-              <CardHeader><CardTitle>Connected apps</CardTitle><CardDescription>OAuth grants and app notification controls arrive after the OAuth provider.</CardDescription></CardHeader>
-            </Card>
+            <div className="space-y-5">
+              <Card>
+                <CardHeader><CardTitle>Connected apps</CardTitle><CardDescription>Apps you granted access to. Revoke removes their tokens.</CardDescription></CardHeader>
+                <CardContent className="space-y-2">
+                  {grants.length === 0 && <p className="text-sm text-[#6a6658]">No connected apps.</p>}
+                  {grants.map((grant) => (
+                    <div key={String(grant.client_id)} className="flex items-center justify-between border-b border-line py-2 text-xs">
+                      <span><b>{String(grant.name ?? grant.client_id)}</b> {String(grant.scopes ?? "")}</span>
+                      <Button variant="outline" size="sm" onClick={() => revokeGrant(String(grant.client_id))}>Revoke</Button>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader><CardTitle>Your OAuth clients</CardTitle><CardDescription>Register apps that sign in with Aurora.</CardDescription></CardHeader>
+                <CardContent>
+                  <form onSubmit={registerClient} className="space-y-1">
+                    <Label htmlFor="client_name">App name</Label>
+                    <Input id="client_name" name="name" required />
+                    <Label htmlFor="redirect_uri" className="mt-3">Redirect URI</Label>
+                    <Input id="redirect_uri" name="redirect_uri" required placeholder="https://example.com/callback" />
+                    <Label htmlFor="scopes" className="mt-3">Scopes (space separated)</Label>
+                    <Input id="scopes" name="scopes" defaultValue="profile email" />
+                    <Button type="submit" className="mt-5">Register client</Button>
+                  </form>
+                  <div className="mt-5 space-y-1">
+                    {clients.map((client) => (
+                      <p key={String(client.client_id)} className="border-b border-line py-2 text-xs"><b>{String(client.name)}</b> {String(client.client_id)}</p>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
           </TabsContent>
         </Tabs>
       </div>
