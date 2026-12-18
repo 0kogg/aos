@@ -36,7 +36,9 @@ push SSRF/IP classification, and ASY sync request validation.
 - Every core HTTP service adds `X-Content-Type-Options`, `X-Frame-Options`,
   `Referrer-Policy`, `Permissions-Policy` and HSTS headers.
 - `ams-media` reads image dimensions from the header first and rejects images
-  over 10,000 px per side or 40 MP before allocating pixels.
+  over 10,000 px per side or 40 MP before allocating pixels. Each image is
+  counted against a per-user allowance from the JWT `tier` claim: 150 images on
+  free, 300 on gold. `tier` defaults to `free` for older tokens.
 - `ams-push` UnifiedPush endpoints must be `https://`; DNS is resolved and
   private/loopback/link-local/CGNAT/multicast addresses are rejected, the
   checked address is pinned, and redirects are disabled (SSRF guard).

@@ -4,6 +4,7 @@ export interface Claims {
   sub: string;
   sid: string;
   role: string;
+  tier: string;
   iss: string;
   iat: number;
   exp: number;
@@ -92,9 +93,18 @@ export async function createAccessToken(
   sub: string,
   sid: string,
   role: string,
+  tier = "free",
 ): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
-  const payload: Claims = { sub, sid, role, iss: issuer, iat: now, exp: now + 900 };
+  const payload: Claims = {
+    sub,
+    sid,
+    role,
+    tier,
+    iss: issuer,
+    iat: now,
+    exp: now + 900,
+  };
   return sign(payload as unknown as Record<string, unknown>, secret);
 }
 

@@ -37,6 +37,7 @@ interface UserRow {
   handle: string;
   display_name: string | null;
   role: string;
+  tier?: string;
   email_verified: number;
   created_at: number;
 }
@@ -48,6 +49,7 @@ function publicUser(row: UserRow) {
     handle: row.handle,
     display_name: row.display_name,
     role: row.role,
+    tier: row.tier ?? "free",
     email_verified: Boolean(row.email_verified),
     created_at: row.created_at,
   };
@@ -278,6 +280,7 @@ aip.post("/auth/register", async (c) => {
     id,
     session.sessionId,
     role,
+    "free",
   );
 
   const user: UserRow = {
@@ -286,6 +289,7 @@ aip.post("/auth/register", async (c) => {
     handle: picked.handle,
     display_name: displayName ?? null,
     role,
+    tier: "free",
     email_verified: 0,
     created_at: now,
   };
@@ -328,7 +332,7 @@ aip.post("/auth/login", async (c) => {
   }
 
   const row = await c.env.DB.prepare(
-    `SELECT id, email, handle, display_name, password_hash, role, email_verified, created_at, banned_at
+    `SELECT id, email, handle, display_name, password_hash, role, tier, email_verified, created_at, banned_at
      FROM aip_users WHERE email = ?`,
   )
     .bind(email)
@@ -363,6 +367,7 @@ aip.post("/auth/login", async (c) => {
     row.id,
     session.sessionId,
     row.role,
+    row.tier ?? "free",
   );
 
   return c.json({
@@ -391,7 +396,7 @@ aip.post("/auth/refresh", async (c) => {
 
   const tokenHash = await sha256Hex(body.refresh_token);
   const row = await c.env.DB.prepare(
-    `SELECT s.id, s.user_id, s.expires_at, s.revoked_at, u.role, u.banned_at
+    `SELECT s.id, s.user_id, s.expires_at, s.revoked_at, u.role, u.tier, u.banned_at
      FROM aip_sessions s
      JOIN aip_users u ON u.id = s.user_id
      WHERE s.refresh_token_hash = ?`,
@@ -403,6 +408,7 @@ aip.post("/auth/refresh", async (c) => {
       expires_at: number;
       revoked_at: number | null;
       role: string;
+      tier?: string;
       banned_at: number | null;
     }>();
 
@@ -430,6 +436,7 @@ aip.post("/auth/refresh", async (c) => {
     row.user_id,
     row.id,
     row.role,
+    row.tier ?? "free",
   );
 
   return c.json({

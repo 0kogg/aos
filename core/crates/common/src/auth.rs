@@ -11,6 +11,9 @@ pub struct Claims {
     pub sid: String,
     /// role: user | dev | admin | moderator
     pub role: String,
+    /// access tier: free | gold
+    #[serde(default)]
+    pub tier: String,
     pub iss: String,
     pub iat: i64,
     pub exp: i64,
@@ -54,6 +57,7 @@ mod tests {
             sub: "01JUSER".into(),
             sid: "session-1".into(),
             role: "user".into(),
+            tier: "free".into(),
             iss: "aurora".into(),
             iat: now,
             exp: now + exp_offset,

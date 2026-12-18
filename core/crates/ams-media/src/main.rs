@@ -8,6 +8,9 @@ use aura_common::error::AppError;
 use aura_common::s3::S3Client;
 use aura_common::security::harden;
 use aura_common::{db, init_tracing};
+
+const FREE_IMAGE_LIMIT: i64 = 150;
+const GOLD_IMAGE_LIMIT: i64 = 300;
 use axum::body::Bytes;
 use axum::extract::{DefaultBodyLimit, FromRequestParts, State};
 use axum::http::header;
@@ -31,6 +34,7 @@ struct AppState {
 
 struct AuthUser {
     user_id: String,
+    tier: String,
 }
 
 #[axum::async_trait]
@@ -52,6 +56,7 @@ impl FromRequestParts<AppState> for AuthUser {
         let claims = decode_token(token, &state.jwt_secret, &state.jwt_issuer)?;
         Ok(Self {
             user_id: claims.sub,
+            tier: claims.tier,
         })
     }
 }
@@ -68,6 +73,25 @@ async fn process_upload(
 ) -> Result<Json<Value>, AppError> {
     if body.is_empty() {
         return Err(AppError::BadRequest("empty body".into()));
+    }
+
+    // Image counts, not bytes, are the per-user allowance. Gold doubles it.
+    if let Some(db) = state.db.as_ref() {
+        let limit = if user.tier == "gold" {
+            GOLD_IMAGE_LIMIT
+        } else {
+            FREE_IMAGE_LIMIT
+        };
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ams_media WHERE owner_id = $1")
+            .bind(&user.user_id)
+            .fetch_one(db)
+            .await?;
+        if count >= limit {
+            return Err(AppError::Conflict(format!(
+                "image limit reached: {count}/{limit} (tier {})",
+                user.tier
+            )));
+        }
     }
 
     let conv_header = headers

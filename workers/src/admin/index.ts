@@ -400,6 +400,7 @@ interface UserListRow {
   handle: string;
   display_name: string | null;
   role: string;
+  tier: string;
   banned_at: number | null;
   ban_reason: string | null;
   created_at: number;
@@ -422,7 +423,7 @@ admin.get("/users", async (c) => {
     .bind(...binds)
     .first<{ n: number }>();
   const { results } = await c.env.DB.prepare(
-    `SELECT u.id, u.email, u.handle, u.display_name, u.role, u.banned_at,
+    `SELECT u.id, u.email, u.handle, u.display_name, u.role, u.tier, u.banned_at,
             u.ban_reason, u.created_at
      FROM aip_users u ${where}
      ORDER BY u.created_at DESC LIMIT ? OFFSET ?`,
@@ -447,6 +448,18 @@ admin.get("/users", async (c) => {
              <button${self ? " disabled" : ""}>Set</button>
            </form>`
         : `<span class="badge${row.role === "admin" ? " admin" : ""}">${escapeHtml(row.role)}</span>`;
+      const tierForm = isAdmin(user)
+        ? `<form class="inline" method="post" action="/admin/users/${escapeHtml(row.id)}/tier">
+             <select name="tier">
+               ${["free", "gold"]
+                 .map(
+                   (tier) =>
+                     `<option value="${tier}"${tier === (row.tier ?? "free") ? " selected" : ""}>${tier}</option>`,
+                 )
+                 .join("")}
+             </select><button>Set</button>
+           </form>`
+        : `<span class="badge${row.tier === "gold" ? " admin" : ""}">${escapeHtml(row.tier ?? "free")}</span>`;
       const banForm = self
         ? ""
         : banned
@@ -462,6 +475,7 @@ admin.get("/users", async (c) => {
   <td><b>${escapeHtml(row.handle)}</b><br><span class="muted">${escapeHtml(row.email)}</span>
       ${row.display_name ? `<br><span class="muted">${escapeHtml(row.display_name)}</span>` : ""}</td>
   <td>${roleForm}</td>
+  <td>${tierForm}</td>
   <td>${banned ? `<span class="badge banned">banned</span><br><span class="muted">${escapeHtml(row.ban_reason ?? "")}</span>` : `<span class="badge">active</span>`}</td>
   <td>${formatTime(row.created_at)}</td>
   <td>
@@ -484,7 +498,7 @@ admin.get("/users", async (c) => {
 ${
   results.length === 0
     ? `<div class="panel muted">No users match.</div>`
-    : `<table><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table>`
+    : `<table><thead><tr><th>User</th><th>Role</th><th>Tier</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table>`
 }
 ${pager("/admin/users", page, PAGE_SIZE, total?.n ?? 0, q ? { q } : {})}`;
 
@@ -511,6 +525,26 @@ admin.post("/users/:id/role", async (c) => {
   if (!result.meta.changes) return back(c, "/admin/users", "User not found", "err");
   await audit(c, user, "user.role", target, role);
   return back(c, "/admin/users", `Role set to ${role}`);
+});
+
+admin.post("/users/:id/tier", async (c) => {
+  const user = await currentUser(c);
+  if (!user) return c.redirect("/admin/login", 302);
+  if (!isAdmin(user)) return back(c, "/admin/users", "Only admins can change tiers", "err");
+
+  const body = await form(c);
+  const tier = body.tier ?? "";
+  if (tier !== "free" && tier !== "gold") {
+    return back(c, "/admin/users", "Invalid tier", "err");
+  }
+  const result = await c.env.DB.prepare(
+    "UPDATE aip_users SET tier = ?, updated_at = ? WHERE id = ?",
+  )
+    .bind(tier, nowSec(), c.req.param("id"))
+    .run();
+  if (!result.meta.changes) return back(c, "/admin/users", "User not found", "err");
+  await audit(c, user, "user.tier", c.req.param("id"), tier);
+  return back(c, "/admin/users", `Tier set to ${tier}`);
 });
 
 admin.post("/users/:id/ban", async (c) => {

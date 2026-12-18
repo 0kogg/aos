@@ -53,8 +53,9 @@ curl http://127.0.0.1:8787/v1/aip/config
 
 - `user_id` values are ULID strings; they become the JWT `sub` and are the
   join key with the Rust core (`ams_*` tables).
-- Access tokens: HS256, 15 min TTL, claims `sub`, `sid`, `role`, `iss`, `iat`,
-  `exp` (issuer defaults to `aurora`).
+- Access tokens: HS256, 15 min TTL, claims `sub`, `sid`, `role`, `tier`, `iss`,
+  `iat`, `exp` (issuer defaults to `aurora`). `tier` is `free` or `gold` and is
+  used by the Rust core for media limits.
 - Refresh tokens: 32 random bytes, stored only as SHA-256 hex in
   `aip_sessions`, rotated on every `POST /v1/aip/auth/refresh`, 30 day TTL.
 - Passwords: PBKDF2-HMAC-SHA256, 100k iterations, 16-byte random salt, stored
@@ -161,8 +162,9 @@ or `moderator`.
 - **Dashboard** - users, 7-day signups, banned count, open invites, pending
   waitlist, published apps, posts, 24h telemetry events, service health links,
   recent audit log.
-- **Users** - search, change role (admin only), ban/unban with reason (blocks
-  login + refresh and revokes sessions), force sign-out.
+- **Users** — search, change role (admin only), set tier (free or gold, admin
+  only), ban/unban with reason (blocks login + refresh and revokes sessions),
+  force sign-out.
 - **Waitlist** (admin) - review `example.com` signups; approve (generates a
   single-use invite code shown in the table) or reject.
 - **Invites** (admin) - create codes (`AUR-XXXX-XXXX-XXXX`) with max uses, expiry,
