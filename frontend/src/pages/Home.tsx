@@ -43,7 +43,7 @@ export default function Home() {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const params = new URLSearchParams();
-    for (const key of ["email", "minecraft_name", "note", "website"]) {
+    for (const key of ["email", "note", "website"]) {
       params.set(key, String(data.get(key) ?? ""));
     }
     setBusy(true);
@@ -79,7 +79,7 @@ export default function Home() {
           </div>
           <div className="flex items-end justify-between gap-4 border-t border-white/15 px-4 py-5 sm:px-10">
             <p className="text-sm text-[#c7c3b5]">
-              A quiet, fast online layer for Minecraft.
+              A quiet, fast online layer for everything you do.
               <span className="ml-2 font-serif text-xl italic">No noise. Just play.</span>
             </p>
             <a href="#waitlist" className="border-2 border-accent bg-accent px-5 py-3 text-xs font-black uppercase tracking-[0.15em] text-ink">
@@ -119,8 +119,6 @@ export default function Home() {
               <form onSubmit={submit} className="space-y-1">
                 <Label htmlFor="email">Email</Label>
                 <Input id="email" name="email" type="email" required maxLength={254} placeholder="you@example.com" />
-                <Label htmlFor="minecraft_name" className="mt-4">Minecraft username (optional)</Label>
-                <Input id="minecraft_name" name="minecraft_name" maxLength={32} autoComplete="off" />
                 <Label htmlFor="note" className="mt-4">Anything we should know? (optional)</Label>
                 <textarea
                   id="note"

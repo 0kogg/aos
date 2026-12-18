@@ -86,6 +86,16 @@ curl http://127.0.0.1:8787/v1/aip/config
 - **Rust core** only verifies JWTs and does not consult D1 `banned_at`; a ban
   takes effect on the core at the next token refresh (≤ 15 min).
 
+## Admin API (`/v1/admin`)
+
+Bearer auth with `admin` or `moderator` role. Endpoints: `GET /dashboard`,
+`GET /users`, `PATCH /users/:id/role`, `PATCH /users/:id/tier`,
+`POST /users/:id/ban`, `GET /waitlist?status=`, `POST /waitlist/:id/approve`,
+`POST /waitlist/:id/reject`, `GET /invites`, `POST /invites`,
+`POST /invites/:code/revoke`, `GET /settings`, `PUT /settings`,
+`GET /apps`, `PATCH /apps/:id/status`, `GET /posts`, `DELETE /posts/:id`,
+`GET /audit`, `GET /me`. Admin-only actions recheck the role in D1.
+
 ## Endpoints
 
 ### AIP - `/v1/aip`

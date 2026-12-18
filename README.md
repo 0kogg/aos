@@ -101,9 +101,10 @@ tunnel, migrations, and verification.
 | AUS | `https://api.example.com/v1/aus` | update releases, update reports |
 | AAS | `https://api.example.com/v1/aas` | apps, versions, ratings |
 | ASS | `https://api.example.com/v1/ass` | profiles, follows, posts, feed, likes |
-| Admin | `https://api.example.com/admin` | users, waitlist, invites, settings, moderation, audit |
+| Admin API | `/v1/admin` | JSON: dashboard, waitlist, users, invites, settings, apps, posts, audit |
+| Admin | `https://api.example.com/admin` | server-rendered panel fallback |
 | Site | `https://example.com` | waitlist page and Open Graph card |
-| AMS WS/REST | `https://msg.example.com` (`ams-ws:8082`) | `/v1/ams/ws` and messaging REST |
+| AMS WS/REST | `https://msg.example.com` (`ams-ws:8082`) | `/v1/ams/ws` bincode and `?format=json` for web chat |
 | AMS media | `https://media.example.com` (`ams-media:8083`) | `POST /v1/ams/media/process` |
 | AMS MLS | `https://mls.example.com` (`ams-mls:8084`) | `/v1/mls/*` key directory |
 | ASY sync | `https://sync.example.com` (`asy-sync:8085`) | `/v1/asy/*` encrypted sync and backup |

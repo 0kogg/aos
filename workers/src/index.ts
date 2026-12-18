@@ -5,6 +5,7 @@ import { aus } from "./routes/aus";
 import { aas } from "./routes/aas";
 import { ass } from "./routes/ass";
 import { site, waitlistApi } from "./routes/waitlist";
+import { adminApi } from "./routes/admin-api";
 import { admin } from "./admin";
 
 const app = new Hono<AppEnv>();
@@ -89,6 +90,7 @@ app.route("/v1/aip", aip);
 app.route("/v1/aus", aus);
 app.route("/v1/aas", aas);
 app.route("/v1/waitlist", waitlistApi);
+app.route("/v1/admin", adminApi);
 app.route("/v1/ass", ass);
 app.route("/admin", admin);
 app.route("/", site);

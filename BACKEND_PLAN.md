@@ -247,6 +247,8 @@ in the table below.
 |------|--------|
 | Frontend shell + onboarding | live - React app served at root, login, register, status check, invite redemption pass browser and e2e checks |
 | Account settings | live - profile, password change, sessions, devices, panic button, immediate session revocation; e2e pass |
+| Web chat | live - JSON WebSocket mode in ams-ws, React chat UI, live round trip verified through tunnel |
+| Admin renovation | live - React admin SPA + JSON `/v1/admin` API, e2e checks pass, HTML fallback kept |
 | Worker REST (AIP/AUS/AAS/ASS) | source verified - typecheck + local D1 + admin/e2e flow pass |
 | Security hardening (Workers + core) | source verified - CORS allowlist, security headers, KV rate limits, immediate ban cache, admin same-origin checks, 60-bit invites, Turnstile captcha, internal-error sanitization, media pixel limits, push SSRF guard, WS membership rechecks, sync byte/count caps; clippy/tests + 74-check local e2e + captcha enforcement pass |
 | Public waitlist (`example.com`) | source verified - landing page, Turnstile widget/verification, honeypot, KV rate limit, duplicate handling, admin approve→invite-code flow pass local e2e |

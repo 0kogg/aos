@@ -78,7 +78,8 @@ All REST routes (except `/healthz`) require `Authorization: Bearer <jwt>`.
 | Method | Path | Purpose |
 |--------|------|---------|
 | GET | `/healthz` | liveness |
-| GET | `/v1/ams/ws?token=<jwt>` | WebSocket upgrade (query token skips the Auth frame) |
+| GET | `/v1/ams/ws?token=<jwt>` | WebSocket upgrade (query token skips the Auth frame), bincode default
+GET | `/v1/ams/ws?format=json&token=<jwt>` | JSON WebSocket mode for browsers |
 | GET/POST | `/v1/ams/conversations` | list / create conversations |
 | GET | `/v1/ams/conversations/:id` | conversation + members |
 | POST | `/v1/ams/conversations/:id/members` | add member (owner only) |
