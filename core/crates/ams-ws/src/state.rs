@@ -38,6 +38,7 @@ pub struct AppState {
     pub redis_client: redis::Client,
     pub jwt_secret: String,
     pub jwt_issuer: String,
+    pub push_ingest_secret: String,
     pub hub: Hub,
 }
 

@@ -8,7 +8,9 @@
     "JWT_ISSUER": "aurora",
     "ENVIRONMENT": "production",
     "CORS_ORIGINS": "",
-    "TURNSTILE_SITE_KEY": ""
+    "TURNSTILE_SITE_KEY": "",
+    "PUSH_INGEST_URL": "",
+    "PUSH_INGEST_SECRET": ""
   },
   // Account-specific values stay out of git. Copy this file to
   // wrangler.local.jsonc (gitignored) and fill in your D1/KV IDs, routes

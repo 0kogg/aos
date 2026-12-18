@@ -13,11 +13,25 @@ const GROUP: &str = "pushworkers";
 
 #[derive(Debug, Deserialize)]
 struct PushJob {
-    conv_id: String,
-    message_id: i64,
+    #[serde(default)]
+    conv_id: Option<String>,
+    #[serde(default)]
+    message_id: Option<i64>,
     sender_id: String,
     #[serde(default)]
     preview: Option<String>,
+    #[serde(default)]
+    kind: Option<String>,
+    #[serde(default)]
+    user_id: Option<String>,
+    #[serde(default)]
+    client_id: Option<String>,
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(default)]
+    body: Option<String>,
+    #[serde(default)]
+    data: Option<serde_json::Value>,
 }
 
 #[tokio::main]
@@ -27,7 +41,7 @@ async fn main() -> anyhow::Result<()> {
     let config = Config::from_env()?;
     let db = db::connect_pg(config.require_database_url()?).await?;
     let redis = redis_client::connect_redis(config.require_redis_url()?).await?;
-    let push = PushService::from_env()?;
+    let push = PushService::from_env(redis.clone())?;
 
     let mut conn = redis.clone();
     ensure_group(&mut conn).await?;
@@ -104,32 +118,51 @@ async fn acknowledge(conn: &mut ConnectionManager, id: &str) {
 }
 
 async fn process_job(push: &PushService, db: &PgPool, job: &PushJob) -> anyhow::Result<()> {
-    let recipients: Vec<(String, String)> = sqlx::query_as(
-        "SELECT t.platform, t.token
-         FROM ams_push_tokens t
-         JOIN ams_conversation_members m ON m.user_id = t.user_id
-         WHERE m.conversation_id = $1 AND t.user_id <> $2 AND t.active = true",
-    )
-    .bind(&job.conv_id)
-    .bind(&job.sender_id)
-    .fetch_all(db)
-    .await?;
+    let is_app = job.kind.as_deref() == Some("app");
+    let recipients: Vec<(String, String)> = if is_app {
+        sqlx::query_as(
+            "SELECT platform, token FROM ams_push_tokens
+             WHERE user_id = $1 AND active = true",
+        )
+        .bind(job.user_id.as_deref().unwrap_or(""))
+        .fetch_all(db)
+        .await?
+    } else {
+        sqlx::query_as(
+            "SELECT t.platform, t.token
+             FROM ams_push_tokens t
+             JOIN ams_conversation_members m ON m.user_id = t.user_id
+             WHERE m.conversation_id = $1 AND t.user_id <> $2 AND t.active = true",
+        )
+        .bind(job.conv_id.as_deref().unwrap_or(""))
+        .bind(&job.sender_id)
+        .fetch_all(db)
+        .await?
+    };
 
-    let body = job
-        .preview
-        .clone()
-        .filter(|p| !p.is_empty())
-        .unwrap_or_else(|| "New message".to_string());
+    let body = if is_app {
+        job.body.clone().unwrap_or_default()
+    } else {
+        job.preview
+            .clone()
+            .filter(|p| !p.is_empty())
+            .unwrap_or_else(|| "New message".to_string())
+    };
 
     for (platform, token) in recipients {
         let target = PushTarget {
             platform,
             token,
-            title: "Aurora".to_string(),
+            title: job.title.clone().unwrap_or_else(|| "Aurora".to_string()),
             body: body.clone(),
-            conv_id: job.conv_id.clone(),
-            message_id: job.message_id,
+            conv_id: job
+                .client_id
+                .clone()
+                .or_else(|| job.conv_id.clone())
+                .unwrap_or_default(),
+            message_id: job.message_id.unwrap_or(0),
             sender_id: job.sender_id.clone(),
+            data: job.data.clone(),
         };
         if let Err(e) = push.send(&target).await {
             tracing::warn!(error = %e, "push send failed");

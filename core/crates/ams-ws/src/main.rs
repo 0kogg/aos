@@ -25,6 +25,7 @@ async fn main() -> anyhow::Result<()> {
         redis_client,
         jwt_secret: config.jwt_secret.clone(),
         jwt_issuer: config.jwt_issuer.clone(),
+        push_ingest_secret: std::env::var("PUSH_INGEST_SECRET").unwrap_or_default(),
         hub: Hub::new(),
     };
 

@@ -52,6 +52,7 @@ export default function Chat() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState("");
   const [status, setStatus] = useState("Connecting");
+  const [notification, setNotification] = useState<{ title: string; body: string } | null>(null);
 
   useEffect(() => {
     const token = getAccessToken();
@@ -92,6 +93,9 @@ export default function Chat() {
             setMessages(data.messages as ChatMessage[]);
           }
           break;
+        case "notification":
+          setNotification({ title: String(data.title ?? "Aurora"), body: String(data.body ?? "") });
+          break;
         case "messages": {
           const incoming = data.messages as ChatMessage[];
           setMessages((current) => [...current, ...incoming]);
@@ -130,6 +134,14 @@ export default function Chat() {
 
   return (
     <main className="flex h-screen bg-ink text-paper">
+      {notification && (
+        <div className="fixed right-4 top-4 z-50 max-w-sm border border-accent bg-[#151713] p-4 shadow-lg">
+          <div className="flex items-start justify-between gap-4">
+            <div><p className="text-xs font-bold uppercase tracking-wide text-accent">{notification.title}</p><p className="mt-1 text-sm">{notification.body}</p></div>
+            <button onClick={() => setNotification(null)} className="text-muted hover:text-paper" aria-label="Dismiss">x</button>
+          </div>
+        </div>
+      )}
       <aside className="w-64 shrink-0 border-r border-white/15 p-4">
         <h1 className="mb-5 text-lg font-black uppercase tracking-wide">Aurora chat</h1>
         <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.16em] text-muted">{status}</p>

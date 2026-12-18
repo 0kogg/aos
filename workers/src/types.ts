@@ -17,6 +17,8 @@ export interface Env {
   GITHUB_CLIENT_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  PUSH_INGEST_URL?: string;
+  PUSH_INGEST_SECRET?: string;
 }
 
 export type AppEnv = {

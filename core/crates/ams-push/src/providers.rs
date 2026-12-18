@@ -25,6 +25,7 @@ pub struct PushTarget {
     pub conv_id: String,
     pub message_id: i64,
     pub sender_id: String,
+    pub data: Option<serde_json::Value>,
 }
 
 #[derive(Default)]
@@ -60,6 +61,7 @@ pub struct PushService {
     http: Client,
     fcm: Option<Fcm>,
     apns: Option<Apns>,
+    redis: redis::aio::ConnectionManager,
 }
 
 #[derive(Serialize)]
@@ -80,7 +82,7 @@ struct ApnsClaims {
 impl PushService {
     /// Build the provider set from environment variables. Providers that are not
     /// configured are simply skipped (the others still work).
-    pub fn from_env() -> Result<Self> {
+    pub fn from_env(redis: redis::aio::ConnectionManager) -> Result<Self> {
         let http = Client::builder()
             .timeout(std::time::Duration::from_secs(15))
             .build()?;
@@ -88,7 +90,12 @@ impl PushService {
         let fcm = Self::load_fcm()?;
         let apns = Self::load_apns()?;
 
-        Ok(Self { http, fcm, apns })
+        Ok(Self {
+            http,
+            fcm,
+            apns,
+            redis,
+        })
     }
 
     fn load_fcm() -> Result<Option<Fcm>> {
@@ -184,6 +191,7 @@ impl PushService {
                 }
             },
             "unifiedpush" => self.send_unifiedpush(target).await,
+            "aurora-desktop" | "aurora-web" => self.send_user_notification(target).await,
             other => {
                 tracing::warn!(platform = other, "no push provider for platform; dropping");
                 Ok(())
@@ -333,6 +341,24 @@ impl PushService {
         let status = response.status();
         let text = response.text().await.unwrap_or_default();
         Err(anyhow!("APNs send failed: {} {}", status, text))
+    }
+
+    async fn send_user_notification(&self, target: &PushTarget) -> Result<()> {
+        let payload = serde_json::json!({
+            "type": "notification",
+            "title": target.title,
+            "body": target.body,
+            "app_id": target.conv_id,
+            "sender_id": target.sender_id,
+            "data": target.data,
+        });
+        let mut conn = self.redis.clone();
+        let _: i64 = redis::cmd("PUBLISH")
+            .arg(format!("ams:user:{}", target.token))
+            .arg(payload.to_string())
+            .query_async(&mut conn)
+            .await?;
+        Ok(())
     }
 
     async fn send_unifiedpush(&self, target: &PushTarget) -> Result<()> {

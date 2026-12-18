@@ -16,7 +16,13 @@ import type { AppEnv } from "../types";
 
 export const oauth = new Hono<AppEnv>();
 
-const ALLOWED_SCOPES = new Set(["profile", "email", "messages:read", "sync:read"]);
+const ALLOWED_SCOPES = new Set([
+  "profile",
+  "email",
+  "messages:read",
+  "sync:read",
+  "push:send",
+]);
 const TICKET_TTL = 600;
 
 function b64url(data: ArrayBuffer | Uint8Array): string {

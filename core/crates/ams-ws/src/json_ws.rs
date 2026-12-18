@@ -379,6 +379,10 @@ pub async fn serve(
     .await?;
 
     let mut rx = state.hub.subscribe();
+    let mut pubsub = state.redis_client.get_async_pubsub().await?;
+    let user_channel = format!("ams:user:{}", user_id);
+    pubsub.subscribe(user_channel.as_str()).await?;
+    let mut user_messages = pubsub.on_message();
     let mut refresh = tokio::time::interval(Duration::from_secs(15));
     let mut ping = tokio::time::interval(Duration::from_secs(25));
 
@@ -417,6 +421,11 @@ pub async fn serve(
                             send_json(&mut sink, broadcast_json(msg)).await?;
                         }
                     }
+                }
+            }
+            Some(event) = user_messages.next() => {
+                if let Ok(payload) = event.get_payload::<String>() {
+                    sink.send(Message::Text(payload)).await?;
                 }
             }
             _ = refresh.tick() => {

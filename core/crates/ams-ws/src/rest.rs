@@ -1,6 +1,8 @@
 use aura_common::error::AppError;
 use aura_proto::{MessageKind, ServerMsg};
 use axum::extract::{Path, Query, State};
+use axum::http::header;
+use axum::http::HeaderMap;
 use axum::routing::{delete, get, patch, post};
 use axum::{Json, Router};
 use base64::engine::general_purpose::STANDARD;
@@ -42,6 +44,42 @@ pub fn router() -> Router<AppState> {
             "/v1/ams/push/tokens/:device_id",
             delete(unregister_push_token),
         )
+        .route("/v1/push/enqueue", post(enqueue_app_push))
+}
+
+async fn enqueue_app_push(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, AppError> {
+    let expected = format!("Bearer {}", state.push_ingest_secret);
+    let supplied = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("");
+    if state.push_ingest_secret.is_empty() || supplied != expected {
+        return Err(AppError::Unauthorized);
+    }
+    let job = serde_json::json!({
+        "kind": "app",
+        "user_id": body.get("user_id").and_then(Value::as_str).unwrap_or(""),
+        "client_id": body.get("client_id").and_then(Value::as_str).unwrap_or(""),
+        "sender_id": body.get("sender_id").and_then(Value::as_str).unwrap_or(""),
+        "title": body.get("title").and_then(Value::as_str).unwrap_or(""),
+        "body": body.get("body").and_then(Value::as_str).unwrap_or(""),
+        "data": body.get("data").cloned().unwrap_or(Value::Null),
+        "ttl": body.get("ttl").and_then(Value::as_u64).unwrap_or(3600),
+        "collapse_key": body.get("collapse_key").and_then(Value::as_str).unwrap_or(""),
+    });
+    let mut conn = state.redis.clone();
+    let _: String = redis::cmd("XADD")
+        .arg("ams:push")
+        .arg("*")
+        .arg("data")
+        .arg(job.to_string())
+        .query_async(&mut conn)
+        .await?;
+    Ok(Json(serde_json::json!({ "ok": true })))
 }
 
 async fn healthz() -> Json<Value> {
@@ -576,7 +614,15 @@ async fn register_push_token(
     user: AuthUser,
     Json(body): Json<PushTokenBody>,
 ) -> Result<Json<Value>, AppError> {
-    if !["android", "ios", "unifiedpush"].contains(&body.platform.as_str()) {
+    if ![
+        "android",
+        "ios",
+        "unifiedpush",
+        "aurora-desktop",
+        "aurora-web",
+    ]
+    .contains(&body.platform.as_str())
+    {
         return Err(AppError::BadRequest(
             "platform must be android, ios or unifiedpush".into(),
         ));
@@ -601,6 +647,11 @@ async fn register_push_token(
     {
         return Err(AppError::BadRequest(
             "unifiedpush token must be an https:// endpoint URL (<= 1024 chars)".into(),
+        ));
+    }
+    if body.platform.starts_with("aurora-") && body.token != user.user_id {
+        return Err(AppError::BadRequest(
+            "aurora token must be your user id".into(),
         ));
     }
     sqlx::query(
